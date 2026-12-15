@@ -42,13 +42,13 @@
       '<p class="pitch">' + T(c.pitch) + '</p>';
     // 投資過的公司：先看下一步和能做的事，介紹收起來
     if (holding) {
-      html += '<div class="jump">' + (c.ma ? [['sec-ma', '併購']] : []).concat(c.own ? [['sec-own', '我的公司'], ['sec-prod', '產品'], ['sec-next', '下一步'], ['sec-ops', '數字'], ['sec-money', '追加']] : [['sec-need', '他需要'], ['sec-prod', '產品'], ['sec-next', '下一步'], ['sec-help', '幫忙'], ['sec-ops', '數字'], ['sec-money', '追加／轉讓']]).map(function (o) {
+      html += '<div class="jump">' + (c.ma ? [['sec-ma', '併購']] : []).concat(c.own ? [['sec-own', '我的公司'], ['sec-need', '缺人'], ['sec-prod', '產品'], ['sec-next', '下一步'], ['sec-ops', '數字'], ['sec-money', '追加']] : [['sec-need', '他需要'], ['sec-prod', '產品'], ['sec-next', '下一步'], ['sec-help', '幫忙'], ['sec-ops', '數字'], ['sec-money', '追加／轉讓']]).map(function (o) {
         return btn(o[1], 'jump', { to: o[0] }, 'small');
       }).join('') + '</div>';
     } else html += intro;
     if (alive || c.status === 'ipo') html += roadmap(c);
     if (c.earnout) html += earnoutSection(c);
-    if (holding && c.own) html += ownSection(c) + productSection(c) + maSection(c) + nextSection(c);
+    if (holding && c.own) html += ownSection(c) + needSection(c) + productSection(c) + maSection(c) + nextSection(c);
     else if (holding) html += maSection(c) + needSection(c) + productSection(c) + nextSection(c) + afterSection(c) + leaderSection(c);
 
     var others = S.rivals.filter(function (r) { var h = c.rivals && c.rivals[r.id]; return h && h.shares > 0; })
@@ -328,9 +328,9 @@
     if (!G.NEEDS) return '';
     var n = G.needOf(c), d = n.def;
     if (n.done != null) {
-      return section('🙋 創辦人需要的忙', '<p>✅ 已解決：<b>' + d.pos + '</b>（' + esc(n.found) + '）</p><p class="hint">下一個需求大約 ' + n.next + ' 天後提出。</p>', '', 'sec-need');
+      return section(c.own ? '🙋 公司缺的人與資源' : '🙋 創辦人需要的忙', '<p>✅ 已解決：<b>' + d.pos + '</b>（' + esc(n.found) + '）</p><p class="hint">下一個需求大約 ' + n.next + ' 天後提出。</p>', '', 'sec-need');
     }
-    var html = '<p>指定要：<b>' + d.pos + '</b></p><p>「' + d.ask + '」</p>';
+    var html = c.own ? '<p>公司現在缺：<b>' + d.pos + '</b></p><p class="hint">你是執行長，這件事要靠你自己出面：用人脈、委託外面的公司，或自己去找。</p>' : '<p>指定要：<b>' + d.pos + '</b></p><p>「' + d.ask + '」</p>';
     var helpBtn = function (key, label) {
       var wait = G.helpWait(c, key);
       return btn(label + '<small>' + (wait ? wait + ' 天後' : actCost(key)) + '</small>', 'help', { k: key }, 'action', !!wait);
@@ -353,7 +353,7 @@
       note = '這些按鈕找的就是「' + d.pos + '」，成功就解決。' + (p ? '' : '想走人脈這條路，要先認識' + who + '。');
       if (!p) list += btn('🤝 去認識' + who + '<small>約飯 ⚡2</small>', 'network', {}, 'action');
     }
-    return section('🙋 創辦人需要的忙', html + '<div class="actions">' + list + '</div><p class="hint">' + note + '</p>', 'nextbox', 'sec-need');
+    return section(c.own ? '🙋 公司缺的人與資源' : '🙋 創辦人需要的忙', html + '<div class="actions">' + list + '</div><p class="hint">' + note + '</p>', 'nextbox', 'sec-need');
   }
 
   var ACT_NAME = { roadshow: '🎯 協助募資', costCut: '✂️ 控管支出', expand: '📈 擴編團隊', recruit: '🧑‍🔧 協助招募', advise: '💡 給建議', intro: '🤝 介紹人脈', customer: '🛒 找客戶', promote: '📣 宣傳' };

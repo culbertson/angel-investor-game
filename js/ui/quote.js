@@ -329,7 +329,11 @@
 
   function infoTab(st) {
     var S = G.S, fd = G.fundamentals(st), w = st.w.slice(-52);
-    var html = '<p>' + T(st.desc) + '</p><div class="qgrid">' +
+    var prods = G.stockProducts(st);
+    var html = '<p>' + T(st.desc) + '</p>' + (prods.length ? '<h4>主力產品</h4><ul class="prods">' + prods.map(function (p, i) {
+      return '<li><div><b>' + esc(p.name) + '</b>' + (prods.length > 1 ? '<span>占營收約 ' + p.share + '%' + (i === 0 ? ' · 主力' : '') + '</span>' : '<span>主力產品</span>') + '</div><small>' + esc(p.use) + '</small>' +
+        (prods.length > 1 ? '<i><u style="width:' + p.share + '%"></u></i>' : '') + '</li>';
+    }).join('') + '</ul>' : '') + '<div class="qgrid">' +
       cell('產業', esc(st.pivoted || sectorName(st.sector))) + cell('題材', esc(themeName(st.theme))) +
       cell('市值', num(fd.mktcap) + ' 億') + cell('股本', fd.cap.toFixed(1) + ' 億') +
       cell(T('本益比'), fd.pe ? fd.pe.toFixed(1) : '虧損') + cell(T('股價淨值比'), fd.pb ? fd.pb.toFixed(2) : '—') +

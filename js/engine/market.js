@@ -17,6 +17,13 @@
   }
 
   G.stock = function (id) { return G.S.market.stocks[id]; };
+  // 主力產品：[{name, use, share}]，第一項是主力。上市公司來自清單；創業公司上市沿用它原本的產品
+  G.stockProducts = function (st) {
+    var r = (G.LISTED_PROD || {})[st.id];
+    if (r) return r.map(function (p) { return { name: p[0], use: p[1], share: p[2] }; });
+    var c = st.startup && G.company(st.startup), p = c && G.productOf(c);
+    return p ? [{ name: p.name, use: p.use, share: 100 }] : [];
+  };
   G.listStocks = function () { return Object.keys(G.S.market.stocks).map(function (k) { return G.S.market.stocks[k]; }); };
 
   // ---------- 開局 ----------
@@ -248,9 +255,18 @@
       var st = focus.length && G.chance(0.45) ? G.pick(focus) : G.pick(list);
       var up = G.chance(0.32 + st.q * 0.38);
       var mag = G.chance(0.2) ? G.range(0.15, 0.3) : G.range(0.04, 0.1);
+      // 一半的個股消息跟產品有關：從公司的產品裡依占營收比重抽一項，占比小的產品影響也小
+      var prods = G.stockProducts(st), prod = null;
+      if (prods.length && G.chance(0.5)) {
+        var roll = G.range(0, 100), acc = 0;
+        prods.forEach(function (p) { acc += p.share; if (!prod && roll <= acc) prod = p; });
+        prod = prod || prods[0];
+        mag *= 0.45 + 0.55 * Math.min(1, prod.share / 60);
+      }
       shock(st, up ? mag : -mag);
       var title = st.name + (up ? ' 股價走揚' : ' 股價重挫');
-      var body = line(G.STOCK_NEWS && G.STOCK_NEWS[up ? 'good' : 'bad'], st, null, up ? '{c}傳出接獲大單。' : '{c}傳出訂單流失。');
+      var body = prod ? G.pick(G.STOCK_PNEWS[up ? 'good' : 'bad']).replace(/\{c\}/g, st.name).replace(/\{p\}/g, prod.name) :
+        line(G.STOCK_NEWS && G.STOCK_NEWS[up ? 'good' : 'bad'], st, null, up ? '{c}傳出接獲大單。' : '{c}傳出訂單流失。');
       G.pushStockNews(st, { d: S.day, tone: up ? 'good' : 'bad', title: title, body: body });
       if (mine(st) || G.chance(0.15)) {
         G.log({ type: mine(st) ? 'company' : 'news', cat: 'industry', sid: st.id, title: title, body: body });

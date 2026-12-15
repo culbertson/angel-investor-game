@@ -496,3 +496,10 @@ rect.bar { fill: #5b8def; }
 .newsfold .card { margin-top: 8px; }
 .check.quiet { margin: 0 2px 10px; font-size: 14px; }
 #importFile { display: block; width: 100%; margin: 0 0 8px; min-height: 40px; }
+.prods { list-style: none; margin: 0 0 12px; padding: 0; }
+.prods li { background: var(--card2); border-radius: 10px; padding: 8px 12px; margin-top: 6px; }
+.prods li div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.prods li span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.prods li small { display: block; color: var(--muted); margin-top: 2px; }
+.prods li i { display: block; height: 4px; border-radius: 4px; background: var(--bg, #0003); margin-top: 6px; overflow: hidden; }
+.prods li u { display: block; height: 100%; background: var(--gold); }

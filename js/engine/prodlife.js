@@ -20,6 +20,16 @@
       return { name: p.name, use: p.use, share: Math.max(1, Math.round(p.share)), ph: p.ph };
     });
   };
+  // 產品結構對營收的長期影響（每月成長率加減）：爬升中的新產品帶動成長、退場的舊產品拖累；新舊交替大致抵銷，沒接班就是負擔
+  G.prodGrowth = function (st) {
+    if (!st.prods) return 0;
+    var g = 0;
+    st.prods.forEach(function (p) {
+      if (p.ph === 'ramp') g += 0.006 * clamp(p.tgt / 28, 0.2, 1.4) * clamp(1.15 - p.share / p.tgt, 0, 1);
+      else if (p.ph === 'decline') g -= 0.0003 * p.share;
+    });
+    return g;
+  };
   G.stockPipeline = function (st) { return st.pipe && st.pipe.pub ? st.pipe : null; };
 
   function normalize(list) {

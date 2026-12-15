@@ -328,7 +328,9 @@
   }
 
   function pipeHtml(st) {
-    var pp = G.stockPipeline(st), log = st.plog || [], out = '';
+    var pp = G.stockPipeline(st), log = st.plog || [], out = '', pg = G.prodGrowth(st);
+    if (pg > 0.003) out += '<p class="hint">新產品正在放量，帶動公司營收成長，會慢慢反映在月營收與財報上。</p>';
+    else if (pg < -0.003) out += '<p class="hint">舊產品退場、新產品還沒接上，營收成長受到拖累。</p>';
     if (pp) out += '<p class="hint">研發中：<b>' + esc(pp.name) + '</b>（預計約 ' + Math.max(1, Math.round((pp.due - G.S.day) / 30)) + ' 個月後量產）。' + esc(pp.use) + '</p>';
     if (log.length) out += '<details class="tips"><summary>產品動態（' + log.length + '）</summary><ul class="notes">' + log.map(function (n) { return '<li><span>' + esc(G.dateText(n.d)) + '</span>' + esc(n.text) + '</li>'; }).join('') + '</ul></details>';
     return out;

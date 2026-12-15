@@ -96,7 +96,7 @@
     var f = st.fin, need = G.demand(st) * (ramp == null ? 1 : ramp);
     var target = clamp(1 + need * 1.1, 0.4, 2);
     f.cyc = ramp != null ? target : (f.cyc || 1) + (target - (f.cyc || 1)) * 0.22;     // 訂單到出貨有時間差
-    var base = 0.0022 + (st.q - 0.5) * 0.012 + need * 0.003;                          // 含整體經濟的名目成長（中位數一年約 3～4%）
+    var base = 0.0022 + (st.q - 0.5) * 0.012 + need * 0.003 + (ramp == null && G.prodGrowth ? G.prodGrowth(st) : 0);                          // 含整體經濟的名目成長（中位數一年約 3～4%）
     f.g = clamp(f.g * 0.75 + base * 0.25 + G.gauss() * 0.004, -0.05, 0.05);
     f.base *= Math.exp(f.g);
     f.boost *= 0.85;

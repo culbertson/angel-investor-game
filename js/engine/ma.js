@@ -51,7 +51,6 @@
     var p = c.stage < 1 ? (growing(c) ? 0.6 : 0.4) : G.runway(c) < 4 ? 0.25 : growing(c) ? 0.65 : 0.25;
     if (c.stage < 1 && G.runway(c) < 4) p = Math.min(p, 0.22);
     p += hot(c) ? 0.1 : 0;
-    if (c.mine && !c.mine.board) p *= 0.75;          // 沒有董事席次，只能請創辦人幫忙牽線，使不上力
     if (c.maFail != null && G.S.day - c.maFail < 365) p *= growing(c) ? 0.85 : (c.stage < 1 ? 0.7 : 0.5);      // 一直在找買家，市場會覺得你急著脫手
     return clamp(p, 0, 0.92);
   };

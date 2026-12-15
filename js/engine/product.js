@@ -41,6 +41,66 @@
     }) : [];
   };
 
+  // ---------- 下一代產品 ----------
+  // 這一代的缺口都補齊後，過一陣子公司會啟動下一代：換上兩個新的關鍵缺口。下一代比較難，進度慢、整合久、費用高。
+  var GEN_NAME = ['', '', '二代', '三代', '四代', '五代'], GEN_MAX = 5;
+  var GEN_WHY = [
+    '要拉開跟對手的差距，下一代需要「{cap}」（{desc}）',
+    '現有版本已經被客戶嫌不夠用，新一代需要「{cap}」：{desc}',
+    '對手開始推出新一代，我們要跟上就得補上「{cap}」（{desc}）',
+    '客戶提出更高的規格，下一代得有「{cap}」：{desc}'
+  ];
+  G.GEN_MAX = GEN_MAX;
+  G.genOf = function (c) { return c.gen || 1; };
+  G.genSlow = function (c) { return G.genOf(c) > 1 ? 0.6 : 1; };           // 下一代研發進度只有六成速
+  G.genCost = function (c) { return G.genOf(c) > 1 ? 1.25 : 1; };           // 下一代費用高兩成半
+  function genMonths(c, kind) { return Math.round(KINDS[kind].months * (G.genOf(c) > 1 ? 1.4 : 1)); }
+  G.genPending = function (c) {            // 這一代完成、等著啟動下一代：回傳還要幾天（沒有就回 null）
+    var p = G.productOf(c);
+    if (!p || c.merge || G.gapsOf(c).length || G.genOf(c) >= GEN_MAX || c.genDue == null) return null;
+    return Math.max(0, c.genDue - G.S.day);
+  };
+  function pickGenNeeds(c) {
+    var p = G.productOf(c), used = {};
+    (p.needs || []).forEach(function (n) { used[n.cap] = 1; });
+    (c.filled || []).forEach(function (f) { used[f.cap] = 1; });
+    (p.makes || []).forEach(function (k) { used[k] = 1; });
+    var shuffle = function (a) { var b = a.slice(), i, j, t; for (i = b.length - 1; i > 0; i--) { j = G.int(0, i); t = b[i]; b[i] = b[j]; b[j] = t; } return b; };
+    var same = shuffle(G.CAP_ORDER.filter(function (k) { return !used[k] && G.CAPS[k].ind === c.ind; }));
+    var rest = shuffle(G.CAP_ORDER.filter(function (k) { return !used[k] && G.CAPS[k].ind !== c.ind; }));
+    return same.concat(rest).slice(0, 2);
+  }
+  G.startNextGen = function (c) {
+    var S = G.S, p = G.productOf(c);
+    if (!p) return false;
+    var gen = G.genOf(c) + 1, caps = pickGenNeeds(c);
+    if (caps.length < 2 || gen > GEN_MAX) return false;
+    var base = p.base || p.name, why = G.pick(GEN_WHY);
+    c.product = {
+      name: base + '（' + GEN_NAME[gen] + '）', base: base, use: '新一代：' + String(p.use).replace(/^新一代：/, ''),
+      makes: (p.makes || []).slice(),
+      needs: caps.map(function (k, i) {
+        return { cap: k, why: GEN_WHY[(GEN_WHY.indexOf(why) + i) % GEN_WHY.length].replace('{cap}', G.CAPS[k].label).replace('{desc}', G.CAPS[k].desc) };
+      })
+    };
+    c.gen = gen;
+    c.genDue = null;
+    c.genDay = S.day;
+    var text = c.name + '的「' + base + '」上一代已經完整，公司開始規劃下一代「' + c.product.name + '」：還需要「' + G.capName(caps[0]) + '」和「' + G.capName(caps[1]) + '」兩項能力。' +
+      '下一代比較難：自行研發進度慢、整合期較長、費用也更高，不用急。';
+    G.pushUpdate(c, '下一代產品', text);
+    G.log({ type: 'company', cid: c.id, title: c.name + '：啟動下一代產品', body: text, stop: !!c.own });
+    return true;
+  };
+  function genMonth(c) {
+    var S = G.S;
+    if (c.status !== 'alive' || c.merge || !G.productOf(c) || G.gapsOf(c).length || G.genOf(c) >= GEN_MAX) return;
+    if (c.genDue == null) { c.genDue = S.day + (c.own ? G.int(45, 100) : G.int(90, 220)); return; }
+    if (S.day < c.genDue) return;
+    if (G.runway(c) < 4) { c.genDue = S.day + 60; return; }          // 現金吃緊，先不開新坑
+    G.startNextGen(c);
+  }
+
   // ---------- 找對象 ----------
   function heatOf(c2) { return G.S.world.heat[c2.ind] || 50; }
   function targetVal(c2) {
@@ -105,8 +165,9 @@
     var t = targets[0], t2 = targets[1] || targets[0];
     var kind = ceoKind(c), alt = ceoKind(c, [kind]);
     var own = !!c.own, mine = c.mine, board = mine.board;
-    var price = kind === 'build' ? Math.max(1000, Math.round(t.price * KINDS.build.mult)) : priceOf(kind, t);
-    var altPrice = alt === 'build' ? Math.max(1000, Math.round(t2.price * KINDS.build.mult)) : priceOf(alt, t2);
+    var gc = G.genCost(c);
+    var price = Math.round((kind === 'build' ? Math.max(1000, Math.round(t.price * KINDS.build.mult)) : priceOf(kind, t)) * gc);
+    var altPrice = Math.round((alt === 'build' ? Math.max(1000, Math.round(t2.price * KINDS.build.mult)) : priceOf(alt, t2)) * gc);
     var lack = Math.max(0, price - spare(c));
     var money = G.money, acts = [], labels = [], costs = [], energy = [];
     var kn = KINDS[kind].name;
@@ -140,7 +201,7 @@
       c.founder + '約你開會：「我們的「' + p.name + '」目前最大的限制是「' + G.capName(gap.cap) + '」，' + gap.why + '。」') +
       (own ? '可以選擇' : '他建議') + verb(kind, t, own) + '。' +
       (t.real && kind !== 'build' ? '對方是「' + t.desc + '」。' : '') + '預估費用約 ' + money(price) + '，公司帳上現金 ' + money(c.cash) + '（約可支應 ' + run.toFixed(1) + ' 個月）。' +
-      '整合要 ' + KINDS[kind].months + ' 個月，成敗看團隊與整合。' + (own ? '你是執行長，最後由你拍板。' : board ? '你有董事席次，意見很有分量。' : '你沒有董事席次，他會參考你的意見，但最後由他定奪。');
+      (G.genOf(c) > 1 ? '這是下一代產品，比上一代難，費用與時間都拉長。' : '') + '整合要 ' + genMonths(c, kind) + ' 個月，成敗看團隊與整合。' + (own ? '你是執行長，最後由你拍板。' : board ? '你有董事席次，意見很有分量。' : '你沒有董事席次，他會參考你的意見，但最後由他定奪。');
     return G.ask({
       type: 'move', cid: c.id, cap: gap.cap, kind: kind, target: t, alt: alt, altTarget: t2, price: price, altPrice: altPrice,
       expires: S.day + 14, title: c.name + '：' + (own ? '補強產品缺口' : '執行長想補強產品'), body: body,
@@ -209,7 +270,7 @@
         c2.status = 'acq'; c2.deal = null; c2.parent = c.id; tid = c2.id;
       }
     }
-    c.merge = { kind: kind, cap: act && act.cap || G.currentCap, tname: t ? t.name : '', price: price, start: S.day, months: k.months, mo: 0, help: 0, trouble: 0, tid: tid };
+    c.merge = { kind: kind, cap: act && act.cap || G.currentCap, tname: t ? t.name : '', price: price, start: S.day, months: genMonths(c, kind), mo: 0, help: 0, trouble: 0, tid: tid };
     var text = verb(kind, t || { name: '' }, c.own).replace(/^把/, '') ;
     var line = (kind === 'build' ? '決定自己研發「' + G.capName(c.merge.cap) + '」' : '已' + KINDS[kind].name + '「' + t.name + '」') + '，費用 ' + G.money(price) + '，整合期 ' + k.months + ' 個月。' + note;
     G.pushUpdate(c, '補強產品缺口', line);
@@ -336,6 +397,9 @@
     G.recordOps(c);
   }
   G.mergeMonth = function () {
-    G.portfolio().forEach(function (c) { if (c.merge && c.status === 'alive') mergeMonth(c); });
+    G.portfolio().forEach(function (c) {
+      if (c.merge && c.status === 'alive') mergeMonth(c);
+      else genMonth(c);
+    });
   };
 })(typeof window !== 'undefined' ? (window.G = window.G || {}) : (globalThis.G = globalThis.G || {}));

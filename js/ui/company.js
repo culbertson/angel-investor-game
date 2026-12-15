@@ -297,6 +297,12 @@
     } else if (mineHere && c.own && G.gapsOf(c).length && !m) {
       html += '<div class="row">' + btn('🧩 盤點缺口、找對象<small>⚡1</small>', 'ownMove', {}, 'small') + '</div>';
     }
+    var gp = G.genPending(c), gen = G.genOf(c);
+    if (mineHere && !c.merge && !G.gapsOf(c).length) {
+      html += '<p class="hint">' + (gp != null ? '這一代產品已經完整。公司大約 ' + gp + ' 天後會開始規劃下一代產品，到時會出現兩個新的缺口。下一代比較難，進度慢、費用高，不用急。' : gen >= G.GEN_MAX ? '這已經是公司規劃中的最新一代產品了。' : '') + '</p>';
+    } else if (gen > 1 && mineHere) {
+      html += '<p class="hint">這是第 ' + gen + ' 代產品，比上一代難：自行研發進度只有約六成、整合期較長、費用高約兩成半。</p>';
+    }
     var subs = G.filledOf(c).filter(function (x) { return x.how === 'buy' || x.how === 'sub'; });
     if (subs.length) html += '<p class="hint">旗下併入或持有的公司：' + subs.map(function (x) { return esc(x.name); }).join('、') + '。</p>';
     return section('📦 ' + T('產品'), html, '', 'sec-prod');
@@ -308,11 +314,11 @@
     var bar = function (label, v, cls) { return '<div class="meter ' + cls + '"><span>' + label + ' ' + Math.round(v * 100) + '%</span><i><u style="width:' + Math.round(v * 100) + '%"></u></i></div>'; };
     var acts = Object.keys(G.OWN_ACTS).map(function (k) {
       var a = G.OWN_ACTS[k], w = G.ownWait(c, k), off = !!w || (k === 'build' && !G.gapsOf(c).length);
-      return btn(a.icon + ' ' + a.name + '<small>' + (w ? w + ' 天後' : off ? '缺口都補齊了' : '⚡' + a.energy + '・' + money(a.cost)) + '</small>', 'ownAct', { k: k }, 'action', off);
+      return btn(a.icon + ' ' + a.name + '<small>' + (w ? w + ' 天後' : off ? (G.genPending(c) != null ? '下一代規劃 ' + G.genPending(c) + ' 天後' : '缺口都補齊了') :'⚡' + a.energy + '・' + money(a.cost)) + '</small>', 'ownAct', { k: k }, 'action', off);
     }).join('');
     var html = '<div class="meters">' + bar('產品完整度', done, 'rep') + bar('這個月的投入', e, 'net') + '</div>' +
       '<p>你是這家公司的創辦人兼執行長，持股 <b>' + (c.mine.shares * 100).toFixed(1) + '%</b>。每週有 ⚡4 留給公司；在這裡額外花精力，才能讓產品做出來、業務長起來。</p>' +
-      '<div class="actions">' + acts + '</div>' +
+      '<div class="actions">' + acts + (c.ma ? btn('🏢 出售公司<small>洽談中</small>', 'jumpMa', {}, 'action') : help(c, 'findBuyer', '🏢 出售公司', '找買家出價')) + '</div>' +
       '<p class="hint">公司體質看「產品完整度」和「最近 30 天的投入」：放著不管，公司會慢慢萎縮。產品缺口補齊後，業務才有底氣。同一個動作連續做，效果會遞減，下個月恢復。</p>';
     return section('🚀 我的公司', html, 'nextbox', 'sec-own');
   }
@@ -603,7 +609,11 @@
     var key = el.dataset.k;
     var go = function () { UI.run(function () { return G[key === 'customer' ? 'findCustomer' : key](cid()); }, { popup: '結果' }); };
     if (key !== 'findBuyer') return go();
-    UI.confirm('替公司找買家？', '<p>花 ⚡4。大約兩週後知道有幾家出價，你可以比價、要求加價，也可以全部不接受。</p>', '去接洽', go);
+    var c = UI.company(cid()), odds = c && G.buyerOdds ? G.buyerOdds(c) : 0.3;
+    var oddsText = odds >= 0.55 ? '有人出價的機會不小' : odds >= 0.3 ? '有一半左右的機會有人出價' : '有人出價的機會偏低';
+    UI.confirm(c && c.own ? '出售你的公司？' : '替公司找買家？', '<p>花 ⚡4。大約兩週後知道有幾家出價，你可以比價、要求加價，也可以全部不接受。</p>' +
+      '<p class="hint">以目前的狀況，' + oddsText + '（約 ' + Math.round(odds * 100) + '%）。公司業務有在成長、題材正熱時機會比較大；剛談過沒成交，買家會比較保守。</p>' +
+      (c && c.own ? '<p class="hint">賣掉自己的公司，買家通常要你留任一年，至少三成尾款要一年後看公司表現才拿得到。</p>' : ''), '去接洽', go);
   };
   acts.followOn = function (el) {
     var amount = Number(el.dataset.amt), c = UI.company(cid());

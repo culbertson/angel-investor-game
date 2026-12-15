@@ -515,7 +515,7 @@
     poach: { energy: 3, wait: 60, board: false },
     costCut: { energy: 2, wait: 90, board: true },
     roadshow: { energy: 3, wait: 90, board: false },
-    findBuyer: { energy: 4, wait: 60, board: true }
+    findBuyer: { energy: 4, wait: 60, board: false }          // 沒有董事席次也能請創辦人幫忙找買家，只是比較難
   };
   G.helpWait = function (c, key) {
     var last = c.mine && c.mine.helped && c.mine.helped[key];

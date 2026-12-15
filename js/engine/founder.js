@@ -100,7 +100,9 @@
   G.productDone = function (c) {
     var parts = G.partsOf(c), sum = 0;
     parts.forEach(function (p) { sum += p.done ? 1 : (c.dev && c.dev[p.cap]) || 0; });
-    return parts.length ? sum / parts.length : 0;
+    var frac = parts.length ? sum / parts.length : 0;
+    var base = (c.gen || 1) > 1 ? 0.75 : 0;          // 上一代已經做完，下一代只是在它上面加碼
+    return base + (1 - base) * frac;
   };
   function qOwn(c) {
     var ch = G.S.char, bonus = ch === 'engineer' ? 0.06 : ch === 'banker' ? 0.04 : 0.03;
@@ -119,7 +121,7 @@
     var text;
     if (key === 'build') {
       var gap = G.gapsOf(c)[0];
-      if (!gap) return bad('產品需要的能力都補齊了，接下來專心賣。');
+      if (!gap) return bad('這一代產品需要的能力都補齊了。' + (G.genPending(c) != null ? '大約 ' + G.genPending(c) + ' 天後會啟動下一代規劃。' : '接下來專心賣。'));
       if (c.merge) { /* 整合中也可以同時開發，進度分開算 */ }
     }
     if (key === 'hire' && G.runway(c) < 6) return bad('公司現金撐不到 6 個月，現在擴編太危險。');
@@ -131,7 +133,7 @@
     S.stats.helps++;
     var f = G.aidUse(c);
     if (key === 'build') {
-      var cap = G.gapsOf(c)[0].cap, step = G.range(0.22, 0.38) * (0.7 + c.eff * 0.6) * (0.5 + f * 0.5);
+      var cap = G.gapsOf(c)[0].cap, step = G.range(0.22, 0.38) * (0.7 + c.eff * 0.6) * (0.5 + f * 0.5) * G.genSlow(c);
       c.dev[cap] = (c.dev[cap] || 0) + step;
       if (c.dev[cap] >= 1) {
         c.dev[cap] = 1;

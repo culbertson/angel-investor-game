@@ -46,6 +46,16 @@
   }
   function close(c) { c.ma = null; c.maFail = G.S.day; }
 
+  // 找買家有回音的機率：種子輪小公司也有人想買（人才、技術、客戶），有成長時機會更大
+  G.buyerOdds = function (c) {
+    var p = c.stage < 1 ? (growing(c) ? 0.6 : 0.4) : G.runway(c) < 4 ? 0.25 : growing(c) ? 0.65 : 0.25;
+    if (c.stage < 1 && G.runway(c) < 4) p = Math.min(p, 0.22);
+    p += hot(c) ? 0.1 : 0;
+    if (c.mine && !c.mine.board) p *= 0.75;          // 沒有董事席次，只能請創辦人幫忙牽線，使不上力
+    if (c.maFail != null && G.S.day - c.maFail < 365) p *= growing(c) ? 0.85 : (c.stage < 1 ? 0.7 : 0.5);      // 一直在找買家，市場會覺得你急著脫手
+    return clamp(p, 0, 0.92);
+  };
+
   G.findBuyer = function (cid) {
     var c0 = G.needMine(cid);
     if (c0 && c0.ma) return bad('上一輪併購還在談。');
@@ -77,9 +87,8 @@
       if (c.status !== 'alive' || !c.mine || !(c.mine.shares > 0)) { c.ma = null; return; }
       if (!m.offers) {
         if (S.day < m.ready) return;
-        var p = (c.stage < 1 ? 0.12 : G.runway(c) < 4 ? 0.25 : growing(c) ? 0.65 : 0.25) + (hot(c) ? 0.1 : 0) + (m.boost || 0);
-        if (c.maFail != null && S.day - c.maFail < 365) p *= growing(c) ? 0.85 : 0.5;      // 一直在找買家，市場會覺得你急著脫手
-        if (!G.chance(clamp(p, 0, 0.92))) {
+        var p = G.buyerOdds(c) + (m.boost || 0);
+        if (!G.chance(clamp(p, 0, 0.95))) {
           close(c);
           G.log({ type: 'company', cid: c.id, title: c.name + '：併購牽線沒有下文', body: '接洽過的公司都沒有出價。公司成長起來或題材變熱時，比較有人要。', stop: true });
           G.pushUpdate(c, '併購牽線', '接洽過的公司都沒有出價。');

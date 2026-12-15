@@ -327,13 +327,20 @@
       })) + '<p class="hint">每年 7 月 15 日（遇假日順延）除息並發放股利，直接匯入現金；除息當天股價會扣掉股利金額。</p>';
   }
 
+  function pipeHtml(st) {
+    var pp = G.stockPipeline(st), log = st.plog || [], out = '';
+    if (pp) out += '<p class="hint">研發中：<b>' + esc(pp.name) + '</b>（預計約 ' + Math.max(1, Math.round((pp.due - G.S.day) / 30)) + ' 個月後量產）。' + esc(pp.use) + '</p>';
+    if (log.length) out += '<details class="tips"><summary>產品動態（' + log.length + '）</summary><ul class="notes">' + log.map(function (n) { return '<li><span>' + esc(G.dateText(n.d)) + '</span>' + esc(n.text) + '</li>'; }).join('') + '</ul></details>';
+    return out;
+  }
+
   function infoTab(st) {
     var S = G.S, fd = G.fundamentals(st), w = st.w.slice(-52);
     var prods = G.stockProducts(st);
     var html = '<p>' + T(st.desc) + '</p>' + (prods.length ? '<h4>主力產品</h4><ul class="prods">' + prods.map(function (p, i) {
-      return '<li><div><b>' + esc(p.name) + '</b>' + (prods.length > 1 ? '<span>占營收約 ' + p.share + '%' + (i === 0 ? ' · 主力' : '') + '</span>' : '<span>主力產品</span>') + '</div><small>' + esc(p.use) + '</small>' +
+      return '<li><div><b>' + esc(p.name) + '</b>' + (prods.length > 1 ? '<span>' + (p.ph === 'ramp' ? '爬升中 · ' : p.ph === 'decline' ? '逐步退場 · ' : '') + '占營收約 ' + p.share + '%' + (i === 0 ? ' · 主力' : '') + '</span>' : '<span>主力產品</span>') + '</div><small>' + esc(p.use) + '</small>' +
         (prods.length > 1 ? '<i><u style="width:' + p.share + '%"></u></i>' : '') + '</li>';
-    }).join('') + '</ul>' : '') + '<div class="qgrid">' +
+    }).join('') + '</ul>' : '') + pipeHtml(st) + '<div class="qgrid">' +
       cell('產業', esc(st.pivoted || sectorName(st.sector))) + cell('題材', esc(themeName(st.theme))) +
       cell('市值', num(fd.mktcap) + ' 億') + cell('股本', fd.cap.toFixed(1) + ' 億') +
       cell(T('本益比'), fd.pe ? fd.pe.toFixed(1) : '虧損') + cell(T('股價淨值比'), fd.pb ? fd.pb.toFixed(2) : '—') +

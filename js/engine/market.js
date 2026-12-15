@@ -17,13 +17,6 @@
   }
 
   G.stock = function (id) { return G.S.market.stocks[id]; };
-  // 主力產品：[{name, use, share}]，第一項是主力。上市公司來自清單；創業公司上市沿用它原本的產品
-  G.stockProducts = function (st) {
-    var r = (G.LISTED_PROD || {})[st.id];
-    if (r) return r.map(function (p) { return { name: p[0], use: p[1], share: p[2] }; });
-    var c = st.startup && G.company(st.startup), p = c && G.productOf(c);
-    return p ? [{ name: p.name, use: p.use, share: 100 }] : [];
-  };
   G.listStocks = function () { return Object.keys(G.S.market.stocks).map(function (k) { return G.S.market.stocks[k]; }); };
 
   // ---------- 開局 ----------
@@ -88,6 +81,7 @@
   }
 
   // 消息造成的重估是永久的：直接改基本價值。超過 10% 時股價一天反映不完，會連續漲停或跌停
+  G.stockShock = function (st, s) { shock(st, s); };
   function shock(st, s) {
     st.f *= Math.exp(s - s * s * 0.5);       // 扣掉波動本身造成的虛胖，長期期望值持平
     if (st.fin) st.fin.boost = clamp(st.fin.boost + s * 0.15, -0.12, 0.12);
@@ -198,6 +192,7 @@
   }
 
   function mine(st) { return !!(S_holding(st.id) || st.watch); }
+  G.stockMine = mine;
   function S_holding(id) { return G.S.holdings[id]; }
 
   // ---------- 轉型 ----------
@@ -244,6 +239,7 @@
     var S = G.S, list = G.listStocks().filter(function (s) { return !s.delisted; });
     if (!list.length) return;
     list.forEach(function (st) {
+      if (G.prodWeek) G.prodWeek(st);
       if (st.pivot) { if (S.day >= st.pivot.due) finishPivot(st); return; }
       var paths = (G.SECTORS[st.sector] || {}).paths || [];
       var hottest = paths.reduce(function (a, p) { return Math.max(a, S.market.themes[p]); }, 0);
@@ -407,6 +403,7 @@
     var level = seen > 0.62 ? 'good' : seen < 0.4 ? 'bad' : 'mid';
     var set = G.STOCK_CLUES && G.STOCK_CLUES[key] && G.STOCK_CLUES[key][level];
     var text = line(set, st, st.pivot && st.pivot.to, { good: '訂單能見度高。', mid: '沒什麼特別。', bad: '庫存堆得有點高。' }[level]);
+    if (st.pipe && G.pipeClue && G.chance(cost === 1 ? 0.6 : 0.8)) text += G.pipeClue(st, cost === 1);
     st.notes.unshift({ key: key, day: S.day, text: text });
     if (st.notes.length > 4) st.notes.pop();
     return { ok: true, msg: text };
